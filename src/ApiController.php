@@ -70,7 +70,7 @@ final class ApiController
             return;
         }
 
-        if (isset(self::TRACKED_PATHS[$path])) {
+        if (isset(self::TRACKED_PATHS[$path]) && $path !== '/api/posts/random') {
             StatsTracker::track($path);
         }
 
@@ -216,10 +216,14 @@ final class ApiController
 
     private static function getRandom(): void
     {
+        $randomCount = StatsTracker::incrementAndGet('/api/posts/random');
         $post = self::fetchRandomPost();
         if ($post === null) {
             self::jsonError(404, 'No posts available');
             return;
+        }
+        if ($randomCount !== null) {
+            header('X-Random-Count: ' . $randomCount);
         }
         self::jsonResponse(200, $post);
     }

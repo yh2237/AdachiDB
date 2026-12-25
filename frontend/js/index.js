@@ -143,7 +143,10 @@ const fetchRandomPostAndEmbed = async (initialTweetId = null) => {
                 throw new Error(data.error || `APIエラー: ${apiResponse.status}`);
             }
             tweetId = getTweetId(data?.url);
-            if (displayedRandomCount !== null) {
+            const serverCount = Number.parseInt(apiResponse.headers.get('X-Random-Count') ?? '', 10);
+            if (Number.isFinite(serverCount)) {
+                setRandomCount(serverCount);
+            } else if (displayedRandomCount !== null) {
                 setRandomCount(displayedRandomCount + 1);
             }
         }

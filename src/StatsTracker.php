@@ -48,9 +48,31 @@ final class StatsTracker
         self::writeBatch($batch);
     }
 
+    public static function incrementAndGet(string $endpoint): ?int
+    {
+        $delta = 1 + (self::$pending[$endpoint] ?? 0);
+        if (isset(self::$pending[$endpoint])) {
+            self::$pendingTotal = max(0, self::$pendingTotal - self::$pending[$endpoint]);
+            unset(self::$pending[$endpoint]);
+        }
+
+        try {
+            $row = Database::fetchOne(
+                'INSERT INTO access_counts (endpoint, count) VALUES (?, ?)
+                 ON CONFLICT (endpoint) DO UPDATE SET count = access_counts.count + EXCLUDED.count
+                 RETURNING count',
+                [$endpoint, $delta]
+            );
+            return $row !== null ? (int) $row['count'] : null;
+        } catch (\Throwable $e) {
+            error_log("[ERROR] [StatsTracker] Failed to increment {$endpoint}: {$e->getMessage()}");
+            return null;
+        }
+    }
+
     public static function getRandomCount(): ?int
     {
-        return Cache::remember('stats:random-count', 10, static function (): ?int {
+        try {
             $row = Database::fetchOne(
                 'SELECT count FROM access_counts WHERE endpoint = ?',
                 ['/api/posts/random']
@@ -58,7 +80,10 @@ final class StatsTracker
             $base = $row !== null ? (int) $row['count'] : null;
             $delta = self::$pending['/api/posts/random'] ?? 0;
             return $base !== null ? $base + $delta : ($delta > 0 ? $delta : null);
-        });
+        } catch (\Throwable $e) {
+            error_log("[ERROR] [StatsTracker] Failed to read random count: {$e->getMessage()}");
+            return null;
+        }
     }
 
     public static function getAll(): array

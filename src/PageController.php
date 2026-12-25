@@ -66,9 +66,11 @@ final class PageController
                 $post = ApiController::fetchRandomPost();
                 if ($post !== null && is_string($post['url'] ?? null)) {
                     $initialTweetId = Url::extractTweetId($post['url']);
-                    StatsTracker::track('/api/posts/random');
+                    $randomCount = StatsTracker::incrementAndGet('/api/posts/random');
                 }
-                $randomCount = StatsTracker::getRandomCount();
+                if ($randomCount === null) {
+                    $randomCount = StatsTracker::getRandomCount();
+                }
             } catch (\Throwable $e) {
                 error_log("[WARN] [PageController] home SSR preload failed: {$e->getMessage()}");
             }
