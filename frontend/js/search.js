@@ -42,12 +42,22 @@ const renderSearchResults = (results) => {
     searchResultsContainer.appendChild(fragment);
 };
 
+let activeController = null;
+
 const searchPosts = async (query) => {
+    if (activeController) {
+        activeController.abort();
+        activeController = null;
+    }
+
     if (query.length === 0) {
         searchResultsContainer.replaceChildren();
         searchSummary.textContent = '';
         return;
     }
+
+    const controller = new AbortController();
+    activeController = controller;
 
     searchSummary.textContent = '';
     searchResultsContainer.replaceChildren();
@@ -66,7 +76,9 @@ const searchPosts = async (query) => {
         if (from) params.append('from', from);
         if (to) params.append('to', to);
 
-        const apiResponse = await fetch(`/api/posts/search?${params.toString()}`);
+        const apiResponse = await fetch(`/api/posts/search?${params.toString()}`, {
+            signal: controller.signal,
+        });
         const data = await apiResponse.json();
 
         if (!apiResponse.ok) {
@@ -75,6 +87,9 @@ const searchPosts = async (query) => {
 
         renderSearchResults(data);
     } catch (err) {
+        if (err.name === 'AbortError') {
+            return;
+        }
         console.error('検索中にエラーが発生しました:', err);
         searchResultsContainer.replaceChildren();
         const errMsg = document.createElement('p');

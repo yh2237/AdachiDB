@@ -1,8 +1,4 @@
-node_modules/
 .env
+php.ini
 tmp/
-package-lock.json
-backup/
 .DS_Store
-docs/plan.md
-.hallmark/

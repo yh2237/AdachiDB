@@ -1,8 +1,0 @@
-.static-page-container {
-    max-width: var(--content-max-width);
-    margin: 0 auto;
-}
-
-.static-page-container hr {
-    margin: 24px 0;
-}

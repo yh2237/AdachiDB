@@ -1,50 +1,13 @@
+import { WIDGET_LOAD_TIMEOUT_MS, waitForTwitterWidgets, getTweetId } from './twitter.js';
+
 const refreshButton = document.getElementById('refresh-button');
 const refreshStatus = document.getElementById('refresh-status');
 const tweetEmbedShell = document.getElementById('tweet-embed-shell');
+const randomCountEl = document.getElementById('random-count');
 let activeSlot = document.getElementById('tweet-slot-a');
 let stagingSlot = document.getElementById('tweet-slot-b');
 let hasActiveTweet = false;
 let statusClearTimer;
-
-const WIDGET_LOAD_TIMEOUT_MS = 12000;
-
-const waitForTwitterWidgets = () => {
-    if (window.twttr?.widgets?.createTweet) {
-        return Promise.resolve(window.twttr.widgets);
-    }
-
-    if (!document.getElementById('twitter-wjs')) {
-        const script = document.createElement('script');
-        script.id = 'twitter-wjs';
-        script.src = 'https://platform.twitter.com/widgets.js';
-        script.async = true;
-        script.charset = 'utf-8';
-        document.head.appendChild(script);
-    }
-
-    return new Promise((resolve, reject) => {
-        const startedAt = Date.now();
-
-        const check = () => {
-            if (window.twttr?.widgets?.createTweet) {
-                resolve(window.twttr.widgets);
-                return;
-            }
-            if (Date.now() - startedAt >= WIDGET_LOAD_TIMEOUT_MS) {
-                reject(new Error('Xの埋め込み機能を読み込めませんでした！'));
-                return;
-            }
-            window.setTimeout(check, 50);
-        };
-
-        check();
-    });
-};
-
-const getTweetId = (url) => {
-    const match = String(url ?? '').match(/\/status\/(\d+)/);
-    return match?.[1] ?? null;
-};
 
 const renderTweetOffscreen = async (post) => {
     const tweetId = getTweetId(post?.url);
@@ -64,7 +27,7 @@ const renderTweetOffscreen = async (post) => {
             widgets.createTweet(tweetId, stagingSlot, {
                 align: 'center',
                 conversation: 'none',
-                dnt: true
+                dnt: true,
             })
         ).then((result) => {
             window.clearTimeout(timeoutId);
@@ -108,9 +71,7 @@ const setLoadingState = (isLoading) => {
     if (isLoading) {
         window.clearTimeout(statusClearTimer);
         refreshStatus.classList.remove('error');
-        refreshStatus.textContent = hasActiveTweet
-            ? 'ツイートを読み込んでいます…'
-            : 'ツイートを読み込んでいます…';
+        refreshStatus.textContent = 'ツイートを読み込んでいます…';
     }
 };
 
@@ -126,13 +87,29 @@ const showStatus = (message, isError = false) => {
     }
 };
 
+const loadRandomCount = async () => {
+    if (!randomCountEl) return;
+
+    try {
+        const res = await fetch('/api/status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        const item = data.find((obj) => obj.endpoint === '/api/posts/random');
+        randomCountEl.textContent = item ? item.count.toLocaleString() : '対象データなし';
+    } catch (err) {
+        console.error(err);
+        randomCountEl.textContent = '取得失敗';
+    }
+};
+
 const fetchRandomPostAndEmbed = async () => {
     setLoadingState(true);
 
     try {
         const apiResponse = await fetch('/api/posts/random', {
             cache: 'no-store',
-            headers: { Accept: 'application/json' }
+            headers: { Accept: 'application/json' },
         });
         const data = await apiResponse.json();
 
@@ -159,5 +136,8 @@ const fetchRandomPostAndEmbed = async () => {
     }
 };
 
-document.addEventListener('DOMContentLoaded', fetchRandomPostAndEmbed);
+document.addEventListener('DOMContentLoaded', () => {
+    fetchRandomPostAndEmbed();
+    loadRandomCount();
+});
 refreshButton.addEventListener('click', fetchRandomPostAndEmbed);

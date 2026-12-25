@@ -1,51 +1,77 @@
+import { waitForTwitterWidgets, getTweetId } from './twitter.js';
+
 const tweetsContainer = document.getElementById('tweets-container');
 const refreshButton = document.getElementById('refresh-button');
 
+const renderFallback = (container, url) => {
+    container.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'message error';
+    p.append('埋め込み表示に失敗しました');
+    p.appendChild(document.createElement('br'));
+    if (url) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = url;
+        p.appendChild(a);
+    }
+    container.appendChild(p);
+};
+
 const fetchRandomPosts = async () => {
+    refreshButton.disabled = true;
     tweetsContainer.innerHTML = '<p class="message">読み込み中...</p>';
 
     try {
-        const apiResponse = await fetch(`/api/posts/random10`);
+        const apiResponse = await fetch('/api/posts/random10', {
+            cache: 'no-store',
+            headers: { Accept: 'application/json' },
+        });
         const data = await apiResponse.json();
 
         if (!apiResponse.ok) {
             throw new Error(data.error || `APIエラー: ${apiResponse.status}`);
         }
 
-        if (data && data.length > 0) {
-            tweetsContainer.innerHTML = '';
-            data.forEach(post => {
-                const postDiv = document.createElement('div');
-                postDiv.className = 'tweet-item';
-                if (post && post.embed) {
-                    postDiv.innerHTML = post.embed;
-                } else {
-                    postDiv.innerHTML = `<p class="message error">oEmbed取得失敗<br><a href="${post.url}" target="_blank">${post.url}</a></p>`;
-                }
-                tweetsContainer.appendChild(postDiv);
-            });
+        if (!Array.isArray(data) || data.length === 0) {
+            tweetsContainer.innerHTML = '<p class="message">投稿が見つかりませんでした(´・ω・｀)</p>';
+            return;
+        }
 
-            if (window.twttr && window.twttr.widgets) {
-                window.twttr.widgets.load(tweetsContainer);
-            } else {
-                const script = document.createElement('script');
-                script.src = 'https://platform.twitter.com/widgets.js';
-                script.async = true;
-                script.charset = 'utf-8';
-                script.onload = () => {
-                    if (window.twttr && window.twttr.widgets) {
-                        window.twttr.widgets.load(tweetsContainer);
-                    }
-                };
-                document.body.appendChild(script);
+        const widgets = await waitForTwitterWidgets();
+        tweetsContainer.replaceChildren();
+
+        await Promise.all(data.map(async (post) => {
+            const postDiv = document.createElement('div');
+            postDiv.className = 'tweet-item';
+            tweetsContainer.appendChild(postDiv);
+
+            const tweetId = getTweetId(post?.url);
+            if (!tweetId) {
+                renderFallback(postDiv, post?.url);
+                return;
             }
 
-        } else {
-            tweetsContainer.innerHTML = '<p class="message">投稿が見つかりませんでした(´・ω・｀)</p>';
-        }
+            try {
+                const rendered = await widgets.createTweet(tweetId, postDiv, {
+                    align: 'center',
+                    conversation: 'none',
+                    dnt: true,
+                });
+                if (!rendered) {
+                    renderFallback(postDiv, post?.url);
+                }
+            } catch {
+                renderFallback(postDiv, post?.url);
+            }
+        }));
     } catch (err) {
-        console.error("投稿の取得または埋め込み中にエラーが発生しました:", err);
+        console.error('投稿の取得または埋め込み中にエラーが発生しました:', err);
         tweetsContainer.innerHTML = `<p class="message error">エラー: ${err.message}</p>`;
+    } finally {
+        refreshButton.disabled = false;
     }
 };
 

@@ -1,0 +1,53 @@
+{
+	auto_https off
+	frankenphp {
+		worker {
+			file public/index.php
+			num 2
+		}
+	}
+	servers {
+		trusted_proxies static 192.168.100.110/32
+	}
+}
+
+:{$PORT:3000} {
+	encode zstd br gzip
+
+	# Search engine directives
+	@noindex {
+		path /api/* /db /db/*
+	}
+	header @noindex X-Robots-Tag "noindex, nofollow"
+
+	# Legacy .html redirects
+	redir /index / 301
+	redir /index.html / 301
+	redir /10cont.html /10cont 301
+	redir /search.html /search 301
+	redir /about.html /about 301
+	redir /docs.html /docs 301
+	redir /db.html /db 301
+
+	# Static assets (CSS / JS / images / robots.txt / sitemap.xml)
+	handle /img/* {
+		header Cache-Control "public, max-age=86400"
+		root * frontend
+		file_server
+	}
+	@static {
+		path /css/* /js/* /robots.txt /sitemap.xml
+	}
+	handle @static {
+		header Cache-Control "public, max-age=3600"
+		root * frontend
+		file_server
+	}
+
+	# Pages & API -> FrankenPHP Worker
+	handle {
+		root * public
+		rewrite * /index.php
+		php
+	}
+}

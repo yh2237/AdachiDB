@@ -1,0 +1,228 @@
+/* 10cont */
+.tweets-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--spacing-lg);
+    margin-bottom: 30px;
+}
+
+.tweets-container > .message {
+    margin: 80px auto;
+}
+
+.tweet-item {
+    flex: 1 1 320px;
+    max-width: 550px;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+}
+
+.tweet-item > * {
+    max-width: 100%;
+}
+
+/* Search */
+.search-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin: var(--spacing-lg) 0;
+}
+
+.search-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-xs);
+    font-size: var(--font-size-sm);
+}
+
+.search-input,
+.search-date {
+    padding: 4px 8px;
+    font-size: var(--font-size-sm);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 4px;
+}
+
+.search-input {
+    width: min(280px, 75vw);
+}
+
+.search-input-narrow {
+    width: 90px;
+}
+
+.search-summary {
+    text-align: center;
+    font-size: var(--font-size-sm);
+    margin-bottom: var(--spacing-md);
+}
+
+.search-results-list {
+    text-align: left;
+}
+
+.search-result-item {
+    padding: var(--spacing-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    gap: var(--spacing-md);
+    align-items: baseline;
+}
+
+.search-result-item:last-child {
+    border-bottom: none;
+}
+
+.search-result-date {
+    white-space: nowrap;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-secondary);
+    min-width: 120px;
+}
+
+.search-result-link {
+    word-break: break-word;
+}
+
+/* Docs & Code Block */
+.docs-section {
+    margin-bottom: var(--spacing-xl);
+}
+
+.endpoint-header {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+    flex-wrap: wrap;
+}
+
+.endpoint-method {
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+}
+
+.endpoint-path {
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-lg);
+    word-break: break-all;
+}
+
+.section-description {
+    margin-bottom: var(--spacing-md);
+}
+
+.params-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: var(--spacing-md);
+    font-size: var(--font-size-sm);
+    table-layout: fixed;
+    word-break: break-word;
+}
+
+.params-table th,
+.params-table td {
+    border: 1px solid var(--color-border-strong);
+    padding: var(--spacing-sm) var(--spacing-md);
+    text-align: left;
+}
+
+.param-name,
+.status-code {
+    font-family: var(--font-family-mono);
+}
+
+.status-code,
+.subsection-label {
+    font-size: var(--font-size-sm);
+}
+
+.subsection-label {
+    margin-bottom: var(--spacing-xs);
+}
+
+.code-block {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-mono);
+    margin: var(--spacing-md) 0;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.code-header {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    font-size: var(--font-size-xs);
+    background-color: var(--color-surface-header);
+    border-bottom: 1px solid var(--color-border-strong);
+}
+
+.code-block pre {
+    margin: 0;
+    padding: var(--spacing-sm);
+    max-height: 420px;
+    overflow: auto;
+}
+
+/* Error Pages */
+.error-content {
+    padding: var(--spacing-lg) 0;
+}
+
+.static-page-container {
+    max-width: var(--content-max-width);
+    margin: 0 auto var(--spacing-lg);
+}
+
+.static-page-container hr {
+    margin: 24px 0;
+}
+
+.error-image {
+    width: 80%;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Responsive */
+@media (max-width: 48rem) {
+    .tweet-item {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 37.5rem) {
+    .search-result-item {
+        flex-direction: column;
+        gap: var(--spacing-xs);
+    }
+
+    .search-result-date {
+        min-width: auto;
+    }
+
+    .endpoint-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--spacing-xs);
+    }
+
+    .params-table {
+        font-size: var(--font-size-xs);
+    }
+
+    .params-table th,
+    .params-table td {
+        padding: var(--spacing-xs) var(--spacing-sm);
+    }
+}
