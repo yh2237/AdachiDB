@@ -62,17 +62,17 @@ function cmdCollect(array $args): void
         $withReplies = false;
     }
 
-    $maxPages = 1;
+    $explicitPages = null;
     foreach ($args as $arg) {
         if (str_starts_with($arg, '--pages=')) {
             $parsed = (int) substr($arg, strlen('--pages='));
             if ($parsed > 0) {
-                $maxPages = $parsed;
+                $explicitPages = $parsed;
             }
         }
     }
 
-    if ($maxPages > 1 || $dryRun) {
+    if ($explicitPages !== null && $explicitPages > 1) {
         $full = true;
     }
 
@@ -84,10 +84,14 @@ function cmdCollect(array $args): void
         }
     }
 
+    $autoCatchup = ($explicitPages === null && !$full && $since !== null);
+    $maxPages = $explicitPages ?? ($autoCatchup ? 15 : 1);
+
     echo sprintf(
-        "[INFO] [collect%s] Fetching @%s (pages=%d, with_replies=%s, since=%s)\n",
+        "[INFO] [collect%s] Fetching @%s (mode=%s, max_pages=%d, with_replies=%s, since=%s)\n",
         $dryRun ? ':dry-run' : '',
         $handle,
+        $autoCatchup ? 'auto-catchup' : 'fixed',
         $maxPages,
         $withReplies ? 'true' : 'false',
         $since !== null ? (string) $since : 'none'
@@ -116,6 +120,7 @@ function cmdCollect(array $args): void
         $pageInserted = 0;
         $pageUpdated = 0;
         $pageSkipped = 0;
+        $reachedSince = false;
 
         foreach ($results as $item) {
             if (!is_array($item)) {
@@ -144,10 +149,17 @@ function cmdCollect(array $args): void
 
             $text = isset($item['text']) && is_string($item['text']) ? $item['text'] : null;
             $createdAt = null;
+            $itemTimestamp = null;
             if (isset($item['created_timestamp']) && is_numeric($item['created_timestamp'])) {
-                $createdAt = Url::unixToJst((int) $item['created_timestamp']);
+                $itemTimestamp = (int) $item['created_timestamp'];
+                $createdAt = Url::unixToJst($itemTimestamp);
             } elseif ($tweetId !== null && ctype_digit($tweetId)) {
                 $createdAt = Url::snowflakeToJst($tweetId);
+                $itemTimestamp = Url::jstToUnix($createdAt);
+            }
+
+            if ($autoCatchup && $since !== null && $itemTimestamp !== null && $itemTimestamp <= $since) {
+                $reachedSince = true;
             }
 
             if ($dryRun) {
@@ -186,16 +198,17 @@ function cmdCollect(array $args): void
 
         if ($maxPages > 1) {
             echo sprintf(
-                "[INFO] [collect] Page %d/%d: %d inserted, %d existing, %d skipped\n",
+                "[INFO] [collect] Page %d/%d: %d inserted, %d existing, %d skipped%s\n",
                 $page,
                 $maxPages,
                 $pageInserted,
                 $pageUpdated,
-                $pageSkipped
+                $pageSkipped,
+                $reachedSince ? ' (caught up to DB latest)' : ''
             );
         }
 
-        if ($nextCursor === null || $nextCursor === $cursor) {
+        if ($reachedSince || $nextCursor === null || $nextCursor === $cursor) {
             break;
         }
         $cursor = $nextCursor;
