@@ -167,12 +167,11 @@ final class ApiController
         });
     }
 
-    private static function getRandom(): void
+    public static function fetchRandomPost(): ?array
     {
         $ids = self::getAllPostIds();
         if ($ids === []) {
-            self::jsonError(404, 'No posts available');
-            return;
+            return null;
         }
 
         $targetId = $ids[random_int(0, count($ids) - 1)];
@@ -186,11 +185,43 @@ final class ApiController
                 'SELECT id, url, embed, text, status, "createdAt" FROM posts ORDER BY RANDOM() LIMIT 1'
             );
         }
-        if ($row === null) {
+        return $row !== null ? self::formatPost($row) : null;
+    }
+
+    /**
+     * @return array{count: int, oldest: ?string, newest: ?string}
+     */
+    public static function fetchSummaryStats(): array
+    {
+        $count = Cache::remember('api:posts:count', 60, static function (): array {
+            $row = Database::fetchOne('SELECT COUNT(*) AS count FROM posts');
+            return ['count' => (int) ($row['count'] ?? 0)];
+        });
+        $range = Cache::remember('api:posts:date-range', 60, static function (): array {
+            $row = Database::fetchOne(
+                'SELECT MIN("createdAt") AS oldest, MAX("createdAt") AS newest FROM posts WHERE "createdAt" IS NOT NULL'
+            );
+            return [
+                'oldest' => $row['oldest'] ?? null,
+                'newest' => $row['newest'] ?? null,
+            ];
+        });
+
+        return [
+            'count' => (int) $count['count'],
+            'oldest' => $range['oldest'],
+            'newest' => $range['newest'],
+        ];
+    }
+
+    private static function getRandom(): void
+    {
+        $post = self::fetchRandomPost();
+        if ($post === null) {
             self::jsonError(404, 'No posts available');
             return;
         }
-        self::jsonResponse(200, self::formatPost($row));
+        self::jsonResponse(200, $post);
     }
 
     private static function getRandom10(): void

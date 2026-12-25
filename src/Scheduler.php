@@ -38,19 +38,32 @@ final class Scheduler
             return;
         }
 
+        $spawnLock = self::tmpDir() . DIRECTORY_SEPARATOR . 'scheduler-spawn.lock';
+        $spawnFp = @fopen($spawnLock, 'c+');
+        if ($spawnFp === false || !flock($spawnFp, LOCK_EX | LOCK_NB)) {
+            if (is_resource($spawnFp)) {
+                fclose($spawnFp);
+            }
+            return;
+        }
+
         $lockFile = self::lockFilePath();
         $fp = @fopen($lockFile, 'c+');
         if ($fp === false) {
+            flock($spawnFp, LOCK_UN);
+            fclose($spawnFp);
             return;
         }
 
         // If another daemon already holds the lock, do nothing.
         if (!flock($fp, LOCK_EX | LOCK_NB)) {
             fclose($fp);
+            flock($spawnFp, LOCK_UN);
+            fclose($spawnFp);
             return;
         }
 
-        // Release lock before spawning; the daemon will acquire it immediately on startup.
+        // Release daemon lock before spawning; keep spawnLock briefly to avoid concurrent worker spawns.
         flock($fp, LOCK_UN);
         fclose($fp);
 
@@ -74,6 +87,9 @@ final class Scheduler
             if (is_resource($proc)) {
                 pclose($proc);
             }
+            usleep(150000);
+            flock($spawnFp, LOCK_UN);
+            fclose($spawnFp);
             return;
         }
 
@@ -86,6 +102,9 @@ final class Scheduler
             escapeshellarg($logFile)
         );
         @exec($cmd);
+        usleep(150000);
+        flock($spawnFp, LOCK_UN);
+        fclose($spawnFp);
     }
 
     public static function isProcessAlive(int $pid): bool

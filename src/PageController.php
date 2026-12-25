@@ -47,7 +47,61 @@ final class PageController
             return;
         }
 
+        if ($method !== 'HEAD') {
+            $page['vars'] = self::buildPageVars($path);
+        }
+
         self::renderLayout(200, $page, $method === 'HEAD');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function buildPageVars(string $path): array
+    {
+        if ($path === '/') {
+            $initialTweetId = null;
+            $randomCount = null;
+            try {
+                $post = ApiController::fetchRandomPost();
+                if ($post !== null && is_string($post['url'] ?? null)) {
+                    $initialTweetId = Url::extractTweetId($post['url']);
+                    StatsTracker::track('/api/posts/random');
+                }
+                $randomCount = StatsTracker::getRandomCount();
+            } catch (\Throwable $e) {
+                error_log("[WARN] [PageController] home SSR preload failed: {$e->getMessage()}");
+            }
+            return [
+                'initialTweetId' => $initialTweetId,
+                'randomCount' => $randomCount,
+            ];
+        }
+
+        if ($path === '/about') {
+            $dbStatsText = 'ツイート数の取得に失敗しました。';
+            try {
+                $summary = ApiController::fetchSummaryStats();
+                $fmt = static function (?string $str): string {
+                    if ($str === null || $str === '') {
+                        return '不明';
+                    }
+                    $ts = strtotime($str);
+                    return $ts !== false ? date('Y年n月j日', $ts) : '不明';
+                };
+                $dbStatsText = sprintf(
+                    '%sから%sまでの%s件のツイートが保存されています。',
+                    $fmt($summary['oldest']),
+                    $fmt($summary['newest']),
+                    number_format($summary['count'])
+                );
+            } catch (\Throwable $e) {
+                error_log("[WARN] [PageController] about SSR stats failed: {$e->getMessage()}");
+            }
+            return ['dbStatsText' => $dbStatsText];
+        }
+
+        return [];
     }
 
     public static function renderError(int $statusCode): void
@@ -129,6 +183,7 @@ final class PageController
         $wrapperTag = (string) ($page['wrapperTag'] ?? 'div');
         $wrapperClass = (string) ($page['wrapperClass'] ?? 'main-content');
         $showFooter = (bool) ($page['showFooter'] ?? true);
+        $modulePreloads = $page['modulePreloads'] ?? [];
         $scripts = $page['scripts'] ?? [];
         $twitterWidgets = (bool) ($page['twitterWidgets'] ?? false);
         $twitterWidgetsId = (bool) ($page['twitterWidgetsId'] ?? false);
@@ -151,6 +206,7 @@ final class PageController
                 'canonicalPath' => '/',
                 'activeNav' => '/',
                 'wrapperClass' => 'main-content',
+                'modulePreloads' => ['/js/twitter.js'],
                 'scripts' => ['/js/index.js'],
                 'twitterWidgets' => true,
                 'twitterWidgetsId' => true,
@@ -164,6 +220,7 @@ final class PageController
                 'canonicalPath' => '/10cont',
                 'activeNav' => '/10cont',
                 'wrapperClass' => 'main-content-wide',
+                'modulePreloads' => ['/js/twitter.js'],
                 'scripts' => ['/js/10cont.js'],
                 'twitterWidgets' => true,
             ],
@@ -187,7 +244,7 @@ final class PageController
                 'canonicalPath' => '/about',
                 'activeNav' => '/about',
                 'wrapperClass' => 'main-content-left',
-                'scripts' => ['/js/about.js'],
+                'scripts' => [],
                 'twitterWidgets' => true,
             ],
             '/docs' => [

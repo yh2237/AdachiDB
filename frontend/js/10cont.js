@@ -25,10 +25,13 @@ const fetchRandomPosts = async () => {
     tweetsContainer.innerHTML = '<p class="message">読み込み中...</p>';
 
     try {
-        const apiResponse = await fetch('/api/posts/random10', {
-            cache: 'no-store',
-            headers: { Accept: 'application/json' },
-        });
+        const [apiResponse, widgets] = await Promise.all([
+            fetch('/api/posts/random10', {
+                cache: 'no-store',
+                headers: { Accept: 'application/json' },
+            }),
+            waitForTwitterWidgets(),
+        ]);
         const data = await apiResponse.json();
 
         if (!apiResponse.ok) {
@@ -40,7 +43,6 @@ const fetchRandomPosts = async () => {
             return;
         }
 
-        const widgets = await waitForTwitterWidgets();
         tweetsContainer.replaceChildren();
 
         await Promise.all(data.map(async (post) => {
@@ -75,5 +77,5 @@ const fetchRandomPosts = async () => {
     }
 };
 
-document.addEventListener('DOMContentLoaded', fetchRandomPosts);
 refreshButton.addEventListener('click', fetchRandomPosts);
+fetchRandomPosts();

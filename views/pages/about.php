@@ -13,7 +13,7 @@ $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBST
                 ツイートは動的に取得されることなく既にツイートのURLを保存したDBから引っ張ってきます。
             </p>
             <p id="db-stats">
-                ツイートデータを読み込み中...
+                <?= $e((string) ($dbStatsText ?? 'ツイートデータを読み込み中...')) ?>
             </p>
             <p>
                 <b>もちろんですがこのサイトは非公式です。</b>

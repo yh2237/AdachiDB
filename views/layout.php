@@ -62,6 +62,13 @@ $navItems = [
 
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/pages.css">
+<?php foreach ($modulePreloads as $preloadHref): ?>
+    <link rel="modulepreload" href="<?= $e($preloadHref) ?>">
+<?php endforeach; ?>
+<?php if ($twitterWidgets): ?>
+    <link rel="preconnect" href="https://platform.twitter.com" crossorigin>
+    <link rel="preconnect" href="https://syndication.twitter.com" crossorigin>
+<?php endif; ?>
     <link rel="icon" href="/img/favicon.ico">
 </head>
 
